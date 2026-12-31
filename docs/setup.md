@@ -19,7 +19,27 @@ The seed prints the sample sign-ins. Everyone in it is invented. It refuses to r
 npm run lint
 npm run typecheck
 npm test         # needs the local database; uses its own temporary databases
-npm run e2e      # needs the API, the website and fresh sample data
+npm run e2e      # needs the API, the website, the phone app in a browser, and fresh sample data
+```
+
+## Phone app
+
+The app sends the collector's position while the phone is locked. Expo Go cannot do that, so build the app itself. You need Android Studio, or Xcode on a Mac.
+
+```bash
+cd apps/mobile
+EXPO_PUBLIC_API_URL=http://<this computer's IP address>:3000 npx expo run:android
+```
+
+A release build needs an `https` address, because phones refuse plain `http` there. To get an installable Android file without Android Studio, run the **Android app** workflow on GitHub with the address of the API, and download the result from the run.
+
+That file is signed with a test key. Google Play needs its own key, and `appId` in `brand.json` cannot change after the first upload there.
+
+To test the screens in a browser:
+
+```bash
+EXPO_PUBLIC_API_URL= npm run export:web -w @tea/mobile
+npx -w @tea/mobile expo serve dist --port 8081      # then npm run e2e
 ```
 
 ## Using MongoDB Atlas
@@ -39,4 +59,4 @@ The website and API must share one address, with `/api/*` sent to the API. The s
 
 ## Another client
 
-Copy `brands/andaradeniya` to a new folder, change `brand.json`, and build with `BRAND=<folder>`. Give each client a separate database.
+Copy `brands/andaradeniya` to a new folder, change `brand.json` and the three icons, and build with `BRAND=<folder>`. Give each client a separate database.

@@ -1,0 +1,41 @@
+name: Android app
+on:
+  pull_request:
+    paths: ['apps/mobile/**', 'packages/shared/**', 'brands/**', 'package-lock.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Address of the API, for example https://tea.example.com
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # A pull request only proves that the app can be built. That file cannot sign in anywhere.
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://api.invalid' }}
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      # 64-bit phones only, which keeps the build and the file small.
+      - run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        working-directory: apps/mobile/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
