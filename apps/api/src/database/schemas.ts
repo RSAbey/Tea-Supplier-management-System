@@ -1,4 +1,4 @@
-import { ROLES } from '@tea/shared';
+import { MISSED_REASONS, NOTICE_TYPES, PROBLEM_TYPES, ROLES } from '@tea/shared';
 import { Schema, Types, type InferSchemaType } from 'mongoose';
 
 const options = { autoIndex: false, autoCreate: false, strict: 'throw', versionKey: false } as const;
@@ -23,6 +23,7 @@ export const factorySchema = new Schema(
       toleranceGrams: { type: Number, required: true },
       toleranceBasisPoints: { type: Number, required: true },
       suggestWithinMetres: { type: Number, required: true },
+      nearMetres: { type: Number },
     },
   },
   { ...options, collection: 'factories' },
@@ -67,6 +68,8 @@ export const collectorSchema = new Schema(
   {
     _id: { type: oid, required: true },
     factoryId: { type: oid, required: true },
+    /** Changed by every request and trip start, so that MongoDB makes them take turns. */
+    planVersion: { type: Number, default: 0 },
     vehicle: {
       number: { type: String, required: true },
       capacityGrams: { type: Number, required: true },
@@ -184,6 +187,88 @@ deliverySchema.index({ factoryId: 1, businessDate: 1, _id: -1 });
 deliverySchema.index({ 'supplierReading.key': 1 }, { unique: true, partialFilterExpression: { 'supplierReading.key': { $type: 'string' } } });
 deliverySchema.index({ 'collectorReading.key': 1 }, { unique: true, partialFilterExpression: { 'collectorReading.key': { $type: 'string' } } });
 
+export const pickupSchema = new Schema(
+  {
+    factoryId: { type: oid, required: true },
+    supplierId: { type: oid, required: true },
+    collectorId: { type: oid, required: true },
+    tripId: { type: oid, default: null },
+    businessDate: { type: String, required: true },
+    status: { type: String, enum: ['REQUESTED', 'ON_THE_WAY', 'COLLECTED', 'MISSED', 'CANCELLED'], required: true },
+    /** True while REQUESTED or ON_THE_WAY. A supplier can have one of these at a time. */
+    active: { type: Boolean, required: true },
+    location: { type: point, required: true },
+    sacksRequested: { type: Number, required: true },
+    sacksLoaded: { type: Number, default: null },
+    sacksGiven: { type: Number, default: null },
+    notLoadedReason: { type: String, default: null },
+    missedReason: { type: String, enum: [...MISSED_REASONS, null], default: null },
+    nearNotified: { type: Boolean, default: false },
+  },
+  { ...options, collection: 'pickupRequests' },
+);
+pickupSchema.index({ supplierId: 1 }, { unique: true, partialFilterExpression: { active: true } });
+pickupSchema.index({ supplierId: 1, _id: -1 });
+pickupSchema.index({ collectorId: 1, status: 1, businessDate: 1 });
+pickupSchema.index({ factoryId: 1, businessDate: 1 });
+pickupSchema.index({ tripId: 1 });
+
+const position = new Schema(
+  { point: { type: point, required: true }, recordedAt: { type: Date, required: true } },
+  { _id: false },
+);
+export const tripSchema = new Schema(
+  {
+    factoryId: { type: oid, required: true },
+    collectorId: { type: oid, required: true },
+    vehicleNumber: { type: String, required: true },
+    businessDate: { type: String, required: true },
+    status: { type: String, enum: ['ACTIVE', 'FINISHED'], required: true },
+    startedAt: { type: Date, required: true },
+    finishedAt: { type: Date, default: null },
+    position: { type: position, default: null },
+  },
+  { ...options, collection: 'trips' },
+);
+tripSchema.index({ collectorId: 1 }, { unique: true, partialFilterExpression: { status: 'ACTIVE' } });
+tripSchema.index({ factoryId: 1, status: 1 });
+
+/** Where a collector was. Removed after 90 days. */
+export const locationSchema = new Schema(
+  { tripId: { type: oid, required: true }, point: { type: point, required: true }, recordedAt: { type: Date, required: true } },
+  { ...options, collection: 'locationPoints' },
+);
+locationSchema.index({ tripId: 1, recordedAt: 1 }, { unique: true });
+locationSchema.index({ recordedAt: 1 }, { expireAfterSeconds: 90 * 86_400 });
+
+export const problemSchema = new Schema(
+  {
+    factoryId: { type: oid, required: true },
+    collectorId: { type: oid, required: true },
+    tripId: { type: oid, default: null },
+    businessDate: { type: String, required: true },
+    type: { type: String, enum: PROBLEM_TYPES, required: true },
+    note: { type: String, default: '' },
+    at: { type: Date, required: true },
+  },
+  { ...options, collection: 'tripProblems' },
+);
+problemSchema.index({ factoryId: 1, businessDate: 1 });
+
+export const noticeSchema = new Schema(
+  {
+    userId: { type: oid, required: true },
+    type: { type: String, enum: NOTICE_TYPES, required: true },
+    name: { type: String, default: '' },
+    weight: { type: String, default: '' },
+    at: { type: Date, required: true },
+    read: { type: Boolean, default: false },
+  },
+  { ...options, collection: 'notifications' },
+);
+noticeSchema.index({ userId: 1, _id: -1 });
+noticeSchema.index({ at: 1 }, { expireAfterSeconds: 90 * 86_400 });
+
 export const priceSchema = new Schema(
   {
     factoryId: { type: oid, required: true },
@@ -250,6 +335,11 @@ export type User = Doc<typeof userSchema>;
 export type Supplier = Doc<typeof supplierSchema>;
 export type Collector = Doc<typeof collectorSchema>;
 export type Delivery = Doc<typeof deliverySchema>;
+export type Pickup = Doc<typeof pickupSchema>;
+export type Trip = Doc<typeof tripSchema>;
+export type LocationPoint = Doc<typeof locationSchema>;
+export type Problem = Doc<typeof problemSchema>;
+export type Notice = Doc<typeof noticeSchema>;
 export type LeafPrice = Doc<typeof priceSchema>;
 export type Account = Doc<typeof accountSchema>;
 export type LedgerEntry = Doc<typeof ledgerSchema>;
@@ -263,6 +353,11 @@ export const MODELS = [
   { name: 'Session', schema: sessionSchema },
   { name: 'Attempt', schema: attemptSchema },
   { name: 'Delivery', schema: deliverySchema },
+  { name: 'Pickup', schema: pickupSchema },
+  { name: 'Trip', schema: tripSchema },
+  { name: 'LocationPoint', schema: locationSchema },
+  { name: 'Problem', schema: problemSchema },
+  { name: 'Notice', schema: noticeSchema },
   { name: 'LeafPrice', schema: priceSchema },
   { name: 'Account', schema: accountSchema },
   { name: 'LedgerEntry', schema: ledgerSchema },

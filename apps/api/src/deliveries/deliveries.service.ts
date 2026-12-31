@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { calculateNetWeight, colomboDay, colomboDaysAgo, deliveryAmount, reconcileWeights } from '@tea/shared';
+import { NotificationsService } from '../notifications/notifications.ts';
+import { calculateNetWeight, colomboDay, colomboDaysAgo, deliveryAmount, formatKg, reconcileWeights } from '@tea/shared';
 import type {
   ConfirmInput,
   CorrectionInput,
@@ -25,6 +26,7 @@ import { FactoriesService } from '../factories/factories.service.ts';
 import { LedgerService } from '../ledger/ledger.service.ts';
 import { PeopleService } from '../people/people.service.ts';
 import { PricingService } from '../pricing/pricing.service.ts';
+import { TripsService } from '../trips/trips.service.ts';
 import { deliveryView } from './delivery-view.ts';
 
 const changed = () => new ApiError(409, 'CHANGED_SINCE_VIEWED', 'Someone else changed this. Check it again');
@@ -42,6 +44,8 @@ export class DeliveriesService {
     private readonly factories: FactoriesService,
     private readonly pricing: PricingService,
     private readonly ledger: LedgerService,
+    private readonly trips: TripsService,
+    private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
   ) {}
 
@@ -52,7 +56,8 @@ export class DeliveriesService {
       throw new ApiError(400, 'VALIDATION_FAILED', 'Choose the supplier', { supplierId: 'Required' });
     }
     const supplier = await this.people.supplier(isSupplier ? actor.id : input.supplierId!);
-    if (!isSupplier && !supplier.collectorId?.equals(actor.id)) {
+    const onRound = supplier.collectorId?.equals(actor.id) || (await this.trips.isAssigned(actor.id, supplier._id));
+    if (!isSupplier && !onRound) {
       throw new ApiError(403, 'NOT_ON_YOUR_ROUND', 'This supplier is not on your round');
     }
     const field = isSupplier ? 'supplierReading' : 'collectorReading';
@@ -66,7 +71,7 @@ export class DeliveriesService {
     };
     const party: Change = { [field]: reading, ...(!isSupplier && { collectorId: actor.id }) };
 
-    return this.retrying(actor, async () => {
+    const view = await this.retrying(actor, async () => {
       const repeat = await this.deliveries.findOne({ [`${field}.key`]: reading.key }).lean<Delivery>();
       if (repeat) return repeat;
 
@@ -86,6 +91,9 @@ export class DeliveriesService {
       if (settled) throw new ApiError(409, 'ALREADY_CONFIRMED', 'The factory has already confirmed today’s leaf');
       return this.create({ ...party, factoryId: supplier.factoryId, supplierId: supplier._id, businessDate, status: 'REPORTED' });
     });
+    // Also runs for a repeated request, in case the first attempt stopped before this line.
+    if (!isSupplier) await this.trips.markCollected(actor, supplier._id, input.sacksGiven ?? null);
+    return view;
   }
 
   /** The factory weighs the leaf. The answer includes the comparison, so staff see it at once. */
@@ -106,7 +114,7 @@ export class DeliveriesService {
       status: 'WEIGHED',
     } satisfies Change as Change;
 
-    return this.retrying(actor, async () => {
+    const view = await this.retrying(actor, async () => {
       const open = await this.open(supplier._id, businessDate);
       if (open) return this.update(open, { ...weighed, reconciliation: this.compare({ ...open, ...weighed }) });
       return this.create({
@@ -117,6 +125,14 @@ export class DeliveriesService {
         reconciliation: this.compare(weighed),
       });
     });
+    if (view.reconciliation?.status === 'MISMATCH') {
+      await this.notifications.toFactory(supplier.factoryId, {
+        type: 'WEIGHTS_DIFFER',
+        name: view.supplierName,
+        weight: formatKg(view.reconciliation.differenceGrams),
+      });
+    }
+    return view;
   }
 
   /** Staff accept the proposed weight, or choose one of the readings and say why. */
@@ -254,6 +270,7 @@ export class DeliveriesService {
       session,
     );
     if (amountCents !== null) await this.postMoney(actor, settled, amountCents, 'DELIVERY', session);
+    await this.notifications.send([delivery.supplierId], { type: 'LEAF_CONFIRMED', weight: formatKg(weights.netGrams) }, session);
     await this.audit.record(
       {
         actorId: actor.id,

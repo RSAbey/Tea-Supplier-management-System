@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from './lib/session.ts';
-import { CollectorHome, SupplierHome } from './pages/personal.tsx';
+import { CollectorHome } from './pages/collector.tsx';
+import { SupplierHome } from './pages/supplier.tsx';
 import { NewPassword, SignIn } from './pages/sign-in.tsx';
 import { Button, ErrorNote, Loading } from './ui/ui.tsx';
 

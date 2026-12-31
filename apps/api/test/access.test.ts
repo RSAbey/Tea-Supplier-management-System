@@ -109,6 +109,19 @@ describe('permissions', () => {
     ['post', '/deliveries/weigh', 'admin staff'],
     ['post', `/deliveries/${ID}/confirm`, 'admin staff'],
     ['post', `/deliveries/${ID}/correct`, 'admin staff'],
+    ['get', '/me/pickup', 'supplier'],
+    ['post', '/me/pickup', 'supplier'],
+    ['post', '/me/pickup/cancel', 'supplier'],
+    ['get', '/me/trip', 'collector'],
+    ['post', '/me/trip/start', 'collector'],
+    ['post', `/me/trip/stops/${ID}/missed`, 'collector'],
+    ['post', '/me/trip/positions', 'collector'],
+    ['post', '/me/trip/finish', 'collector'],
+    ['post', '/me/problems', 'collector'],
+    ['get', '/trips/today', 'admin staff'],
+    ['post', `/pickups/${ID}/assign`, 'admin staff'],
+    ['get', '/me/notices', 'admin staff collector supplier'],
+    ['post', '/me/notices/read', 'admin staff collector supplier'],
   ];
   it.each(routes)('%s %s is for %s', async (method, path, allowed) => {
     const clients = { admin: api.admin, staff: a.staff, collector: a.collector, supplier: a.supplier };

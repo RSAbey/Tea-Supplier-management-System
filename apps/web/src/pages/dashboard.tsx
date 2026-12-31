@@ -1,18 +1,20 @@
 import { useMutation } from '@tanstack/react-query';
 import type { UserView } from '@tea/shared';
-import { CalendarCheck, CircleDollarSign, Factory, Leaf, LogOut, Scale, Truck, UserCog, Users } from 'lucide-react';
+import { CalendarCheck, CircleDollarSign, Factory, Leaf, LogOut, MapPinned, Scale, Truck, UserCog, Users } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { api } from '../lib/api.ts';
 import { brand } from '../lib/brand.ts';
 import type { DashboardContext } from '../lib/factory.ts';
 import { useFactories, useSetMe } from '../lib/session.ts';
+import { NoticeBell } from '../ui/notices.tsx';
 import { ErrorNote, inputClass, Loading } from '../ui/ui.tsx';
 import { FactoryForm } from './factories.tsx';
 
 const MENU = [
   { to: '/', label: 'Today', icon: CalendarCheck },
   { to: '/weighing', label: 'Weighing', icon: Scale },
+  { to: '/road', label: 'On the road', icon: MapPinned },
   { to: '/suppliers', label: 'Suppliers', icon: Users },
   { to: '/collectors', label: 'Collectors and routes', icon: Truck },
   { to: '/prices', label: 'Prices', icon: CircleDollarSign },
@@ -66,6 +68,7 @@ export function Dashboard({ me }: { me: UserView }) {
             <strong>{factory?.name}</strong>
           )}
           <div className="flex items-center gap-4">
+            <NoticeBell />
             <span>{me.name}</span>
             <button type="button" onClick={() => signOut.mutate()} className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary">
               <LogOut aria-hidden className="size-5" />

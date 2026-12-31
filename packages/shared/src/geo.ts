@@ -5,6 +5,8 @@ export interface GeoPoint {
 
 const METRES_PER_DEGREE = 111_320;
 
+export const distanceBetween = (a: GeoPoint, b: GeoPoint): number => distanceToRoute(a, [b]);
+
 /**
  * Shortest straight-line distance in metres from a point to a route.
  * Uses a flat projection around the point, which is accurate at the scale of a

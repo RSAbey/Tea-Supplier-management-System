@@ -180,10 +180,21 @@ export class PeopleService {
     return supplier;
   }
 
-  /** Name and member number for each id, for lists of deliveries. */
-  async labels(ids: Types.ObjectId[]): Promise<Map<string, { name: string; memberNo: string }>> {
-    const users = await this.users.find({ _id: { $in: ids } }, { name: 1, memberNo: 1 }).lean<User[]>();
-    return new Map(users.map((u) => [u._id.toHexString(), { name: u.name, memberNo: u.memberNo ?? '' }]));
+  /** Name, member number and phone for each id, for lists. */
+  async labels(ids: Types.ObjectId[]): Promise<Map<string, { name: string; memberNo: string; mobile: string }>> {
+    const users = await this.users.find({ _id: { $in: ids } }, { name: 1, memberNo: 1, mobile: 1 }).lean<User[]>();
+    return new Map(users.map((u) => [u._id.toHexString(), { name: u.name, memberNo: u.memberNo ?? '', mobile: u.mobile }]));
+  }
+
+  async collector(id: Types.ObjectId | string): Promise<Collector> {
+    const collector = await this.collectors.findById(id).lean<Collector>();
+    if (!collector) throw notFound('Collector');
+    return collector;
+  }
+
+  /** Makes this transaction wait its turn with any other one planning the same collector's day. */
+  async lockPlan(collectorId: Types.ObjectId, session: ClientSession): Promise<void> {
+    await this.collectors.updateOne({ _id: collectorId }, { $inc: { planVersion: 1 } }, { session });
   }
 
   /** Active collectors of a factory, with their routes. */

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { DEFAULT_SACK_WEIGHT_GRAMS, DEFAULT_TOLERANCE_GRAMS } from '@tea/shared';
+import { DEFAULT_NEAR_METRES, DEFAULT_SACK_WEIGHT_GRAMS, DEFAULT_TOLERANCE_GRAMS } from '@tea/shared';
 import type { FactoryInput, FactorySettingsInput, FactoryView } from '@tea/shared';
 import type { Connection, Model, Types } from 'mongoose';
 import { factoryScope, type Actor } from '../auth/actor.ts';
@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS: FactorySettingsInput = {
   toleranceGrams: DEFAULT_TOLERANCE_GRAMS,
   toleranceBasisPoints: 0,
   suggestWithinMetres: 3000,
+  nearMetres: DEFAULT_NEAR_METRES,
 };
 
 const view = (factory: Factory): FactoryView => ({
@@ -21,7 +22,8 @@ const view = (factory: Factory): FactoryView => ({
   name: factory.name,
   code: factory.code,
   location: fromGeoJson(factory.location),
-  settings: { ...factory.settings! },
+  // Factories saved before this setting existed use the default.
+  settings: { ...factory.settings!, nearMetres: factory.settings!.nearMetres ?? DEFAULT_NEAR_METRES },
 });
 
 @Injectable()
