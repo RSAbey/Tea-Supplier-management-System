@@ -24,7 +24,7 @@ const nic = normalised(normaliseNic, 'Enter a valid NIC number');
 const mobile = normalised(normaliseMobile, 'Enter a valid mobile number');
 const name = z.string().trim().min(2, 'Enter a name').max(100);
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const day = z.iso.date('Use a real date, as YYYY-MM-DD');
 const deduction = z.union([
   z.strictObject({ grams: z.int().min(0).max(10_000_000) }),
   z.strictObject({ basisPoints: z.int().min(0).max(10_000) }),

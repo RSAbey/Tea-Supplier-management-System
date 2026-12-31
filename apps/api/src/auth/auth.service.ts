@@ -42,16 +42,17 @@ export class AuthService {
   async signIn(input: LoginInput, address: string): Promise<{ user: User; token: string }> {
     const mobile = normaliseMobile(input.identifier);
     const memberNo = input.identifier.toUpperCase().replace(/\s/g, '');
-    const accountKey = `account:${sha256(mobile ?? memberNo)}`;
+    const user = await this.users
+      .findOne(mobile ? { mobile } : { memberNo })
+      .select('+passwordHash')
+      .lean<User>();
+    // By person, so the mobile and member number share one limit.
+    const accountKey = `account:${user?._id.toHexString() ?? sha256(mobile ?? memberNo)}`;
     const addressKey = `address:${sha256(address)}`;
     // Counted before the check, so parallel guesses cannot slip past the limit.
     await this.countAttempt(accountKey, MAX_PER_ACCOUNT);
     await this.countAttempt(addressKey, MAX_PER_ADDRESS);
 
-    const user = await this.users
-      .findOne(mobile ? { mobile } : { memberNo })
-      .select('+passwordHash')
-      .lean<User>();
     // People type the NIC in either form, and in lower case.
     const typed = user?.mustChangePassword ? (normaliseNic(input.password) ?? input.password) : input.password;
     if (!(await checkPassword(user?.passwordHash, typed)) || !user?.active) {

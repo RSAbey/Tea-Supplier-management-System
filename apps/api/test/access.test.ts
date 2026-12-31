@@ -45,10 +45,11 @@ describe('first sign-in', () => {
 describe('sign-in protection', () => {
   it('locks an account after 5 wrong passwords, even for the right one', async () => {
     const person = api.supplierBody(a.factoryId, null);
-    await api.register('/suppliers', person);
-    const attempt = (password: string) =>
-      api.as().post('/auth/sign-in', { identifier: person.mobile, password, client: 'web' });
-    for (let i = 0; i < 5; i++) await attempt('wrong').expect(401);
+    const { memberNo } = await api.register('/suppliers', person);
+    const attempt = (password: string, identifier = person.mobile) =>
+      api.as().post('/auth/sign-in', { identifier, password, client: 'web' });
+    // Both sign-in names count towards one limit.
+    for (let i = 0; i < 5; i++) await attempt('wrong', i % 2 ? memberNo : person.mobile).expect(401);
     expect((await attempt(person.nic).expect(429)).body.code).toBe('TOO_MANY_ATTEMPTS');
   });
 
