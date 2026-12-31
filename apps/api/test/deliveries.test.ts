@@ -1,4 +1,4 @@
-import { colomboDay, type DeliveryView } from '@tea/shared';
+import { colomboDay, colomboDaysAgo, type DeliveryView } from '@tea/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApi, type Api, type Team } from './harness.ts';
 
@@ -106,6 +106,26 @@ describe('unreliable connections and simultaneous work', () => {
     await report(team.collector, 30_000);
     await confirm(await weigh(30_000));
     expect((await report(team.supplier, 30_000)).body.code).toBe('ALREADY_CONFIRMED');
+  });
+});
+
+describe('weights that a phone sends later', () => {
+  const late = (client: Team['supplier'], secondsAgo: number) =>
+    client.post('/deliveries/readings', { supplierId: team.supplierId, grossGrams: 30_000, sackCount: 2, secondsAgo }, { 'Idempotency-Key': crypto.randomUUID() });
+
+  it('belong to the day they were weighed', async () => {
+    const { body } = await late(team.collector, 86_400).expect(201);
+    expect(body.businessDate).toBe(colomboDaysAgo(1));
+  });
+
+  it('are refused after yesterday, when the factory can no longer weigh that day', async () => {
+    expect((await late(team.collector, 2 * 86_400)).body.code).toBe('TOO_LATE');
+  });
+
+  it('do not start a second delivery for leaf the factory has already confirmed', async () => {
+    await confirm(await weigh(30_000));
+    expect((await late(team.collector, 60)).body.code).toBe('ALREADY_CONFIRMED');
+    await late(team.collector, 0).expect(201); // A second load, collected afterwards.
   });
 });
 

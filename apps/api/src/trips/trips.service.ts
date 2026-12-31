@@ -191,7 +191,12 @@ export class TripsService {
           { session, returnDocument: 'after' },
         )
         .lean<Pickup>();
-      if (!pickup) throw notFound('Stop');
+      if (!pickup) {
+        // The phone sends it again when the first answer was lost.
+        const repeat = await this.pickups.exists({ _id: pickupId, collectorId: actor.id, status: 'MISSED' }).session(session);
+        if (repeat) return;
+        throw notFound('Stop');
+      }
       await this.notifications.send([pickup.supplierId], { type: 'PICKUP_MISSED', name: actor.user.name }, session);
     });
     return this.myTrip(actor);
@@ -264,13 +269,15 @@ export class TripsService {
   }
 
   /** Called when a collector records a weight. Does nothing if there was no request. */
-  async markCollected(actor: Actor, supplierId: Types.ObjectId, sacksGiven: number | null): Promise<void> {
-    const stop = { supplierId, collectorId: actor.id };
+  async markCollected(actor: Actor, supplierId: Types.ObjectId, at: Date, sacksGiven: number | null): Promise<void> {
+    // A weight that was sent late must not close a request that the supplier made after it. Ids start with the time.
+    const madeBefore = { $lte: Types.ObjectId.createFromTime(Math.ceil(at.getTime() / 1000) + 1) };
+    const stop = { _id: madeBefore, supplierId, collectorId: actor.id };
     const change = { $set: { status: 'COLLECTED' as const, active: false, missedReason: null, sacksGiven } };
     const waiting = await this.pickups.updateOne({ ...stop, status: 'ON_THE_WAY' }, change);
     if (waiting.matchedCount > 0) return;
     // The collector may come back later to a stop that failed the first time.
-    await this.pickups.findOneAndUpdate({ ...stop, status: 'MISSED', businessDate: colomboDay() }, change, { sort: { _id: -1 } });
+    await this.pickups.findOneAndUpdate({ ...stop, status: 'MISSED', businessDate: colomboDay(at) }, change, { sort: { _id: -1 } });
   }
 
   /** True when staff gave this collector today's stop, even if the supplier is on another round. */

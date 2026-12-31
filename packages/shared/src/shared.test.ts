@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateNetWeight,
   colomboDay,
+  colomboTime,
   deliveryAmount,
   distanceToRoute,
   formatKg,
@@ -128,6 +129,7 @@ describe('distance to a route', () => {
 it('uses the Sri Lankan day after 18:30 UTC', () => {
   expect(colomboDay(new Date('2026-12-31T18:29:59Z'))).toBe('2026-12-31');
   expect(colomboDay(new Date('2026-12-31T18:30:00Z'))).toBe('2027-01-01');
+  expect(colomboTime('2026-12-31T18:35:00Z')).toBe('00:05');
 });
 
 it('reads and shows weights and money', () => {

@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { colomboTime } from '@tea/shared';
 import type { NoticeView } from '@tea/shared';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api.ts';
-import { clock } from '../lib/time.ts';
 import { Button } from './ui.tsx';
 
 function useNotices() {
@@ -23,7 +23,7 @@ function Lines({ notices }: { notices: NoticeView[] }) {
     <ul className="flex flex-col gap-2">
       {notices.map((notice) => (
         <li key={notice.id} className={notice.read ? '' : 'font-semibold'}>
-          <span className="mr-2 text-sm text-muted tabular-nums">{clock(notice.at)}</span>
+          <span className="mr-2 text-sm text-muted tabular-nums">{colomboTime(notice.at)}</span>
           {t(`notice.${notice.type}`, { name: notice.name, weight: notice.weight })}
         </li>
       ))}

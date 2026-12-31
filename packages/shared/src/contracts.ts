@@ -102,6 +102,11 @@ export const readingInput = z.object({
   sackCount,
   /** Empty sacks the collector handed over at this stop. */
   sacksGiven: sackCount.optional(),
+  /**
+   * How long the phone kept this before it could send it. An age, not a time of day,
+   * because the clock on a phone may be wrong.
+   */
+  secondsAgo: z.int().min(0).optional(),
 });
 
 export const pickupInput = z.object({

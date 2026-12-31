@@ -1,3 +1,4 @@
+import { colomboDay } from '@tea/shared';
 import type { MyTrip, NoticeView } from '@tea/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApi, type Api, type Team } from './harness.ts';
@@ -107,6 +108,37 @@ describe('starting a trip', () => {
     await ask().expect(201);
     expect((await trip()).trip!.stops[0]).toMatchObject({ status: 'ON_THE_WAY', sacksLoaded: 0 });
     expect(await told(team.collector)).toEqual(['NEW_STOP']);
+  });
+});
+
+describe('a phone that was without signal', () => {
+  const weighedBefore = (secondsAgo: number) =>
+    team.collector.post('/deliveries/readings', { supplierId: team.supplierId, grossGrams: 20_000, sackCount: 1, secondsAgo }, { 'Idempotency-Key': crypto.randomUUID() });
+
+  it('closes the stop even when the factory has already confirmed the leaf', async () => {
+    await ask();
+    await start();
+    const weighed = await team.staff.post('/deliveries/weigh', {
+      supplierId: team.supplierId, businessDate: colomboDay(), grossGrams: 20_000, sackCount: 1, water: { grams: 0 }, unfit: { grams: 0 },
+    });
+    await team.staff.post(`/deliveries/${weighed.body.id}/confirm`, { revision: weighed.body.revision }).expect(200);
+    expect((await weighedBefore(1)).body.code).toBe('ALREADY_CONFIRMED');
+    await team.collector.post('/me/trip/finish').expect(200);
+  });
+
+  it('does not close a request made after the weight', async () => {
+    await start();
+    await ask().expect(201);
+    await weighedBefore(3600).expect(201);
+    expect((await trip()).trip!.stops[0]!.status).toBe('ON_THE_WAY');
+  });
+
+  it('can say twice that a stop was missed, and the supplier is told once', async () => {
+    await ask();
+    await start();
+    const { id } = (await trip()).trip!.stops[0]!;
+    for (const _ of [1, 2]) await team.collector.post(`/me/trip/stops/${id}/missed`, { reason: 'NOBODY_THERE' }).expect(200);
+    expect((await told(team.supplier)).filter((type) => type === 'PICKUP_MISSED')).toHaveLength(1);
   });
 });
 

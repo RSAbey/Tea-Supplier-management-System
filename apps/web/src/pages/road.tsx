@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { colomboTime } from '@tea/shared';
 import type { CollectorView, PickupStatus, PickupView, TodayOnTheRoad } from '@tea/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api.ts';
 import { useDashboard } from '../lib/factory.ts';
 import { usePeople } from '../lib/people.ts';
-import { clock } from '../lib/time.ts';
 import LiveMap, { type Marker } from '../ui/map.tsx';
 import { Button, Card, Dialog, Empty, ErrorNote, Loading, PageTitle, SelectField, Table } from '../ui/ui.tsx';
 
@@ -81,7 +81,7 @@ export function Road() {
             <ul className="flex flex-col gap-1">
               {problems.map((p) => (
                 <li key={p.id}>
-                  <span className="mr-2 text-muted tabular-nums">{clock(p.at)}</span>
+                  <span className="mr-2 text-muted tabular-nums">{colomboTime(p.at)}</span>
                   <strong>{p.collectorName}</strong>: {t(`problem.${p.type}`)}
                   {p.note && `. ${p.note}`}
                 </li>
@@ -96,7 +96,7 @@ export function Road() {
               {trip.collectorName}, {trip.vehicleNumber}
             </h2>
             <p className="mb-3 text-muted">
-              Started at {clock(trip.startedAt)}. {trip.position ? `Last seen at ${clock(trip.position.recordedAt)}.` : 'No position received yet.'}
+              Started at {colomboTime(trip.startedAt)}. {trip.position ? `Last seen at ${colomboTime(trip.position.recordedAt)}.` : 'No position received yet.'}
             </p>
             {trip.stops.length > 0 ? stops(trip.stops) : <Empty>No stops were asked for on this trip.</Empty>}
           </section>
