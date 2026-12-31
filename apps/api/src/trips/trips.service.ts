@@ -265,10 +265,12 @@ export class TripsService {
 
   /** Called when a collector records a weight. Does nothing if there was no request. */
   async markCollected(actor: Actor, supplierId: Types.ObjectId, sacksGiven: number | null): Promise<void> {
-    await this.pickups.updateOne(
-      { supplierId, collectorId: actor.id, status: 'ON_THE_WAY' },
-      { $set: { status: 'COLLECTED', active: false, sacksGiven } },
-    );
+    const stop = { supplierId, collectorId: actor.id };
+    const change = { $set: { status: 'COLLECTED' as const, active: false, missedReason: null, sacksGiven } };
+    const waiting = await this.pickups.updateOne({ ...stop, status: 'ON_THE_WAY' }, change);
+    if (waiting.matchedCount > 0) return;
+    // The collector may come back later to a stop that failed the first time.
+    await this.pickups.findOneAndUpdate({ ...stop, status: 'MISSED', businessDate: colomboDay() }, change, { sort: { _id: -1 } });
   }
 
   /** True when staff gave this collector today's stop, even if the supplier is on another round. */

@@ -110,6 +110,16 @@ describe('starting a trip', () => {
   });
 });
 
+it('counts a missed stop as collected when the collector comes back for the leaf', async () => {
+  await ask();
+  await start();
+  const { id } = (await trip()).trip!.stops[0]!;
+  await team.collector.post(`/me/trip/stops/${id}/missed`, { reason: 'NOBODY_THERE' }).expect(200);
+  await weigh().expect(201);
+  expect((await team.supplier.get('/me/pickup')).body.pickup).toMatchObject({ status: 'COLLECTED', missedReason: null });
+  expect((await trip()).trip!.stops[0]!.status).toBe('COLLECTED');
+});
+
 describe('position', () => {
   it('accepts a repeated batch, and never moves backwards', async () => {
     await start();
