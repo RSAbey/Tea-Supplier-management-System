@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'Noto Sans Variable', 'Noto Sans Sinhala Variable', 'Noto Sans Tamil Variable', sans-serif;
+  --color-primary: var(--brand-primary);
+  --color-on-primary: var(--brand-on-primary);
+  --color-page: var(--brand-background);
+  --color-surface: var(--brand-surface);
+  --color-ink: var(--brand-text);
+  --color-muted: var(--brand-text-muted);
+  --color-warning: var(--brand-warning);
+  --color-danger: var(--brand-danger);
+  --color-info: var(--brand-info);
+  --color-line: color-mix(in srgb, var(--brand-text-muted) 28%, transparent);
+  --color-tint: color-mix(in srgb, var(--brand-primary) 9%, var(--brand-surface));
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-info;
+  }
+  button:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+}

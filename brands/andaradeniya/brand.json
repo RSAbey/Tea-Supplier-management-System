@@ -1,0 +1,19 @@
+{
+  "id": "andaradeniya",
+  "appName": "Andaradeniya Tea",
+  "companyName": "Andaradeniya Estate (Pvt) Ltd",
+  "phone": "+94412282255",
+  "email": "andaradeniya@sltnet.lk",
+  "defaultLanguage": "si",
+  "colors": {
+    "primary": "#1B5E20",
+    "onPrimary": "#FFFFFF",
+    "background": "#F7F8F4",
+    "surface": "#FFFFFF",
+    "text": "#1C2419",
+    "textMuted": "#4A5548",
+    "warning": "#F9A825",
+    "danger": "#B3261E",
+    "info": "#0B57A4"
+  }
+}
