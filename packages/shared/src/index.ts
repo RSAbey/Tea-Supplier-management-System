@@ -7,3 +7,6 @@ export * from './phone.ts';
 export * from './reconcile.ts';
 export * from './units.ts';
 export * from './weights.ts';
+export { en, type Translation } from './locales/en.ts';
+export { si } from './locales/si.ts';
+export { ta } from './locales/ta.ts';

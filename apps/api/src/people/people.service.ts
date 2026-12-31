@@ -17,7 +17,7 @@ import { Types, type ClientSession, type Connection, type Model } from 'mongoose
 import { assertFactory, factoryScope, type Actor } from '../auth/actor.ts';
 import { AuthService } from '../auth/auth.service.ts';
 import { temporaryPassword } from '../auth/passwords.ts';
-import { ApiError, notAllowed, notFound } from '../common/api-error.ts';
+import { notAllowed, notFound } from '../common/api-error.ts';
 import { before, toPage } from '../common/page.ts';
 import { AuditService } from '../database/audit.service.ts';
 import { fromGeoJson, toGeoJson } from '../database/geo-json.ts';

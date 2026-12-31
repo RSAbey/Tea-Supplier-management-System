@@ -151,7 +151,9 @@ export const deliveriesQuery = z.object({
   factoryId: id.optional(),
   from: day.optional(),
   to: day.optional(),
-  status: z.enum(['REPORTED', 'WEIGHED', 'CONFIRMED']).optional(),
+  /** OPEN means not yet confirmed. */
+  status: z.enum(['OPEN', 'CONFIRMED']).optional(),
+  supplierId: id.optional(),
   ...page,
 });
 export const summaryQuery = z.object({

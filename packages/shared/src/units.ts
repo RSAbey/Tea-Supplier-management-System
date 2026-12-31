@@ -29,3 +29,15 @@ export function assertWhole(value: number, label: string): void {
     throw new RangeError(`${label} must be a whole number of zero or more`);
   }
 }
+
+/** Reads a typed weight such as "42.5" as grams, or null when it is not a weight. */
+export function parseKg(text: string): Grams | null {
+  const value = text.trim();
+  return /^\d{1,5}(\.\d{1,3})?$/.test(value) ? kgToGrams(Number(value)) : null;
+}
+
+export const formatKg = (grams: Grams): string =>
+  `${gramsToKg(grams).toLocaleString('en-LK', { minimumFractionDigits: 1, maximumFractionDigits: 3 })} kg`;
+
+export const formatMoney = (cents: Cents): string =>
+  `Rs ${centsToRupees(cents).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -1,0 +1,35 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs0
+      MONGODB_DB: tea_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: docker compose up -d --wait
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests on sample data
+        run: |
+          npm run seed -w @tea/api
+          npm run start -w @tea/api &
+          npm run preview -w @tea/web -- --port 5173 &
+          npx --yes wait-on http://localhost:5173/api/v1/ready --timeout 60000
+          npm run e2e

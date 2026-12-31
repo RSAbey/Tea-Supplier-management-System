@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { calculateNetWeight, colomboDay, deliveryAmount, reconcileWeights } from '@tea/shared';
+import { calculateNetWeight, colomboDay, colomboDaysAgo, deliveryAmount, reconcileWeights } from '@tea/shared';
 import type {
   ConfirmInput,
   CorrectionInput,
@@ -93,7 +93,7 @@ export class DeliveriesService {
     const supplier = await this.people.supplier(input.supplierId);
     assertFactory(actor, supplier.factoryId);
     const { businessDate } = input;
-    if (businessDate !== colomboDay() && businessDate !== colomboDay(new Date(Date.now() - 86_400_000))) {
+    if (businessDate !== colomboDay() && businessDate !== colomboDaysAgo(1)) {
       throw new ApiError(400, 'VALIDATION_FAILED', 'Weigh leaf for today or yesterday', { businessDate: 'Today or yesterday' });
     }
     const { sackWeightGrams, toleranceGrams, toleranceBasisPoints } = (await this.factories.get(supplier.factoryId)).settings!;
@@ -171,9 +171,11 @@ export class DeliveriesService {
   async list(actor: Actor, query: DeliveriesQuery): Promise<Page<DeliveryView>> {
     const rows = await this.deliveries
       .find({
+        ...(query.supplierId && { supplierId: query.supplierId }),
+        // Last, so a supplier cannot widen the list by sending someone else's id.
         ...this.visibleTo(actor, query.factoryId),
         ...this.between(query),
-        ...(query.status && { status: query.status }),
+        ...(query.status && { open: query.status === 'OPEN' }),
         ...before(query.cursor),
       })
       .sort({ _id: -1 })
@@ -212,7 +214,7 @@ export class DeliveriesService {
 
   /** Average confirmed weight on the days a collector worked, over the last 30 days. */
   async averageDailyGrams(collectorIds: Types.ObjectId[]): Promise<Map<string, number>> {
-    const from = colomboDay(new Date(Date.now() - 30 * 86_400_000));
+    const from = colomboDaysAgo(30);
     const rows = await this.deliveries.aggregate<{ _id: Types.ObjectId; average: number }>([
       { $match: { collectorId: { $in: collectorIds }, businessDate: { $gte: from }, status: 'CONFIRMED' } },
       { $group: { _id: { collector: '$collectorId', day: '$businessDate' }, grams: { $sum: '$weights.grossGrams' } } },

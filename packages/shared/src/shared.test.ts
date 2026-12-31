@@ -4,9 +4,12 @@ import {
   colomboDay,
   deliveryAmount,
   distanceToRoute,
+  formatKg,
+  formatMoney,
   kgToGrams,
   leafValue,
   normaliseMobile,
+  parseKg,
   normaliseNic,
   reconcileWeights,
   rupeesToCents,
@@ -125,4 +128,11 @@ describe('distance to a route', () => {
 it('uses the Sri Lankan day after 18:30 UTC', () => {
   expect(colomboDay(new Date('2026-12-31T18:29:59Z'))).toBe('2026-12-31');
   expect(colomboDay(new Date('2026-12-31T18:30:00Z'))).toBe('2027-01-01');
+});
+
+it('reads and shows weights and money', () => {
+  expect(parseKg('42.5')).toBe(42_500);
+  expect(['', 'x', '1,5', '-1', '1.2345'].map(parseKg)).toEqual([null, null, null, null, null]);
+  expect(formatKg(1_036_550)).toBe('1,036.55 kg');
+  expect(formatMoney(731_000)).toBe('Rs 7,310.00');
 });
