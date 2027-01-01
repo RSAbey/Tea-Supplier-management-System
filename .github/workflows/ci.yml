@@ -25,11 +25,15 @@ jobs:
       - run: docker compose up -d --wait
       - run: npm test
       - run: npm run build
+      - run: npm run export:web -w @tea/mobile
+        env:
+          EXPO_PUBLIC_API_URL: ''
       - run: npx playwright install --with-deps chromium
       - name: Browser tests on sample data
         run: |
           npm run seed -w @tea/api
           npm run start -w @tea/api &
           npm run preview -w @tea/web -- --port 5173 &
-          npx --yes wait-on http://localhost:5173/api/v1/ready --timeout 60000
+          npx -w @tea/mobile expo serve dist --port 8081 &
+          npx --yes wait-on http://localhost:5173/api/v1/ready http://localhost:8081 --timeout 60000
           npm run e2e

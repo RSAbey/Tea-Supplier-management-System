@@ -60,11 +60,15 @@ export class DeliveriesService {
     if (!isSupplier && !onRound) {
       throw new ApiError(403, 'NOT_ON_YOUR_ROUND', 'This supplier is not on your round');
     }
+    // A phone without signal sends the weight later. It still belongs to the day it was weighed.
+    const at = new Date(Date.now() - (input.secondsAgo ?? 0) * 1000);
+    const businessDate = colomboDay(at);
+    if (businessDate < colomboDaysAgo(1)) throw new ApiError(422, 'TOO_LATE', 'Recorded before yesterday');
     const field = isSupplier ? 'supplierReading' : 'collectorReading';
     const reading = {
       grossGrams: input.grossGrams,
       sackCount: input.sackCount,
-      at: new Date(),
+      at,
       by: actor.id,
       // Scoped to the person, so nobody can fetch another delivery by guessing a key.
       key: `${actor.id.toHexString()}:${requestKey}`,
@@ -75,7 +79,6 @@ export class DeliveriesService {
       const repeat = await this.deliveries.findOne({ [`${field}.key`]: reading.key }).lean<Delivery>();
       if (repeat) return repeat;
 
-      const businessDate = colomboDay();
       const open = await this.open(supplier._id, businessDate);
       if (open) {
         if (open.status === 'WEIGHED' && open[field]) {
@@ -85,14 +88,21 @@ export class DeliveriesService {
         return this.update(open, { ...party, ...reconciliation });
       }
       // A late entry belongs to the delivery that was already settled, not to a new one.
-      const settled =
-        isSupplier &&
-        (await this.deliveries.exists({ supplierId: supplier._id, businessDate, status: 'CONFIRMED', supplierReading: null }));
+      // For a collector that is leaf the factory weighed after they did. Leaf they take later is a new load.
+      const settled = await this.deliveries.exists({
+        supplierId: supplier._id,
+        businessDate,
+        status: 'CONFIRMED',
+        [field]: null,
+        ...(!isSupplier && { 'factoryReading.at': { $gte: at } }),
+      });
       if (settled) throw new ApiError(409, 'ALREADY_CONFIRMED', 'The factory has already confirmed today’s leaf');
       return this.create({ ...party, factoryId: supplier.factoryId, supplierId: supplier._id, businessDate, status: 'REPORTED' });
+    }).finally(async () => {
+      // Runs for a refused weight too, because the collector was there and the stop must not stay open.
+      // And for a repeated request, in case the first attempt stopped before this line.
+      if (!isSupplier) await this.trips.markCollected(actor, supplier._id, at, input.sacksGiven ?? null);
     });
-    // Also runs for a repeated request, in case the first attempt stopped before this line.
-    if (!isSupplier) await this.trips.markCollected(actor, supplier._id, input.sacksGiven ?? null);
     return view;
   }
 

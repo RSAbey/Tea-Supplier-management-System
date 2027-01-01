@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatKg, formatMoney } from '@tea/shared';
+import { colomboTime, formatKg, formatMoney } from '@tea/shared';
 import type { AccountView, MyPickup, UserView } from '@tea/shared';
 import { ArrowLeft, Leaf, Minus, Phone, Plus, Scale } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api.ts';
-import { clock } from '../lib/time.ts';
 import { whereAmI } from '../lib/tracking.ts';
 import { Breakdown } from '../ui/breakdown.tsx';
 import { Shell, useDeliveries, WeightForm } from '../ui/personal.tsx';
@@ -120,7 +119,7 @@ function TodayCard({ mine }: { mine: MyPickup }) {
           {mine.position ? (
             <>
               <p className="mb-2 text-muted">
-                {collector.vehicleNumber} · {t('seenAt', { time: clock(mine.position.recordedAt) })}
+                {collector.vehicleNumber} · {t('seenAt', { time: colomboTime(mine.position.recordedAt) })}
               </p>
               <Suspense fallback={<Loading />}>
                 <LiveMap
