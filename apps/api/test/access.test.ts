@@ -45,10 +45,11 @@ describe('first sign-in', () => {
 describe('sign-in protection', () => {
   it('locks an account after 5 wrong passwords, even for the right one', async () => {
     const person = api.supplierBody(a.factoryId, null);
-    await api.register('/suppliers', person);
-    const attempt = (password: string) =>
-      api.as().post('/auth/sign-in', { identifier: person.mobile, password, client: 'web' });
-    for (let i = 0; i < 5; i++) await attempt('wrong').expect(401);
+    const { memberNo } = await api.register('/suppliers', person);
+    const attempt = (password: string, identifier = person.mobile) =>
+      api.as().post('/auth/sign-in', { identifier, password, client: 'web' });
+    // Both sign-in names count towards one limit.
+    for (let i = 0; i < 5; i++) await attempt('wrong', i % 2 ? memberNo : person.mobile).expect(401);
     expect((await attempt(person.nic).expect(429)).body.code).toBe('TOO_MANY_ATTEMPTS');
   });
 
@@ -109,6 +110,19 @@ describe('permissions', () => {
     ['post', '/deliveries/weigh', 'admin staff'],
     ['post', `/deliveries/${ID}/confirm`, 'admin staff'],
     ['post', `/deliveries/${ID}/correct`, 'admin staff'],
+    ['get', '/me/pickup', 'supplier'],
+    ['post', '/me/pickup', 'supplier'],
+    ['post', '/me/pickup/cancel', 'supplier'],
+    ['get', '/me/trip', 'collector'],
+    ['post', '/me/trip/start', 'collector'],
+    ['post', `/me/trip/stops/${ID}/missed`, 'collector'],
+    ['post', '/me/trip/positions', 'collector'],
+    ['post', '/me/trip/finish', 'collector'],
+    ['post', '/me/problems', 'collector'],
+    ['get', '/trips/today', 'admin staff'],
+    ['post', `/pickups/${ID}/assign`, 'admin staff'],
+    ['get', '/me/notices', 'admin staff collector supplier'],
+    ['post', '/me/notices/read', 'admin staff collector supplier'],
   ];
   it.each(routes)('%s %s is for %s', async (method, path, allowed) => {
     const clients = { admin: api.admin, staff: a.staff, collector: a.collector, supplier: a.supplier };

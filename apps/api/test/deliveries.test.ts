@@ -159,6 +159,11 @@ describe('prices', () => {
     expect((await confirm(await weigh(42_000))).body.amountCents).toBeNull();
   });
 
+  it('refuses a date that does not exist', async () => {
+    const response = await team.staff.post('/prices', { factoryId: team.factoryId, centsPerKg: 20_000, validFrom: '2027-02-30' });
+    expect(response.body.fields).toHaveProperty('validFrom');
+  });
+
   it('refuses a backdated price over days that already had one', async () => {
     await setPrice(20_000, '2026-01-01').then((r) => expect(r.status).toBe(200));
     expect((await setPrice(25_000, '2026-02-01')).body.code).toBe('PRICE_ALREADY_IN_FORCE');

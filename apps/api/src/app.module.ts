@@ -15,10 +15,13 @@ import { SuggestionsService } from './deliveries/suggestions.service.ts';
 import { FactoriesController } from './factories/factories.controller.ts';
 import { FactoriesService } from './factories/factories.service.ts';
 import { LedgerService } from './ledger/ledger.service.ts';
+import { NotificationsController, NotificationsService } from './notifications/notifications.ts';
 import { PeopleController } from './people/people.controller.ts';
 import { PeopleService } from './people/people.service.ts';
 import { PricingController } from './pricing/pricing.controller.ts';
 import { PricingService } from './pricing/pricing.service.ts';
+import { TripsController } from './trips/trips.controller.ts';
+import { TripsService } from './trips/trips.service.ts';
 
 @Controller()
 class HealthController {
@@ -60,6 +63,8 @@ export class AppModule {
         PeopleController,
         PricingController,
         DeliveriesController,
+        TripsController,
+        NotificationsController,
       ],
       providers: [
         { provide: 'CONFIG', useValue: config },
@@ -72,6 +77,8 @@ export class AppModule {
         LedgerService,
         DeliveriesService,
         SuggestionsService,
+        TripsService,
+        NotificationsService,
       ],
     };
   }

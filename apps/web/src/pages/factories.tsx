@@ -57,11 +57,14 @@ function Settings({ factory }: { factory: FactoryView }) {
   const [limit, setLimit] = useState(String(gramsToKg(s.toleranceGrams)));
   const [percent, setPercent] = useState(String(s.toleranceBasisPoints / 100));
   const [distance, setDistance] = useState(String(s.suggestWithinMetres / 1000));
+  const [near, setNear] = useState(String(s.nearMetres / 1000));
+  const toMetres = (km: string) => (/^\d{1,2}(\.\d{1,3})?$/.test(km) ? Math.round(Number(km) * 1000) : null);
   const body = {
     sackWeightGrams: parseKg(sack),
     toleranceGrams: parseKg(limit),
     toleranceBasisPoints: /^\d{1,2}(\.\d{1,2})?$/.test(percent) ? Math.round(Number(percent) * 100) : null,
-    suggestWithinMetres: /^\d{1,2}(\.\d{1,3})?$/.test(distance) ? Math.round(Number(distance) * 1000) : null,
+    suggestWithinMetres: toMetres(distance),
+    nearMetres: toMetres(near),
   };
   const save = useMutation({
     mutationFn: () => api.put(`/factories/${factory.id}/settings`, body),
@@ -82,6 +85,7 @@ function Settings({ factory }: { factory: FactoryView }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Weight of one sack (kg)" error={errors['sackWeightGrams']} value={sack} onChange={(e) => setSack(e.target.value)} />
           <Field label="Collectors are suggested within (km)" error={errors['suggestWithinMetres']} value={distance} onChange={(e) => setDistance(e.target.value)} />
+          <Field label="Tell suppliers when the collector is within (km)" error={errors['nearMetres']} value={near} onChange={(e) => setNear(e.target.value)} />
           <Field label="Weights may differ by (kg)" error={errors['toleranceGrams']} value={limit} onChange={(e) => setLimit(e.target.value)} />
           <Field label="Or by this share of the load (%)" hint="The larger of the two applies. 0 turns this off" error={errors['toleranceBasisPoints']} value={percent} onChange={(e) => setPercent(e.target.value)} />
         </div>

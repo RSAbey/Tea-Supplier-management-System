@@ -15,6 +15,7 @@ import { DeliveriesService } from './deliveries/deliveries.service.ts';
 import { FactoriesService } from './factories/factories.service.ts';
 import { PeopleService } from './people/people.service.ts';
 import { PricingService } from './pricing/pricing.service.ts';
+import { TripsService } from './trips/trips.service.ts';
 
 const SAMPLE_PASSWORD = 'tea-sample-2027';
 
@@ -134,6 +135,9 @@ await read(chandrani, chandrani, 55, 3);
 await read(sunil.id, chandrani, 54.6, 3);
 await weigh(chandrani, 51, 3);
 await read(sunil.id, piyasena, 24, 1);
+
+// Mala is waiting for Kamal, who has not started yet.
+await app.get(TripsService).request(await actorFor(suppliers[4]!.id), { sacksRequested: 2 });
 
 const show = async (label: string, id: string) => {
   const user = (await users.findById(id).lean<User>())!;

@@ -24,7 +24,7 @@ const nic = normalised(normaliseNic, 'Enter a valid NIC number');
 const mobile = normalised(normaliseMobile, 'Enter a valid mobile number');
 const name = z.string().trim().min(2, 'Enter a name').max(100);
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Invalid id');
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const day = z.iso.date('Use a real date, as YYYY-MM-DD');
 const deduction = z.union([
   z.strictObject({ grams: z.int().min(0).max(10_000_000) }),
   z.strictObject({ basisPoints: z.int().min(0).max(10_000) }),
@@ -49,6 +49,7 @@ export const changePasswordInput = z.object({
   newPassword: z.string().min(8, 'Use at least 8 characters').max(200),
 });
 
+export const DEFAULT_NEAR_METRES = 1000;
 export const factoryInput = z.object({
   name,
   code: z.string().trim().toUpperCase().regex(/^[A-Z]{2,5}$/, 'Use 2 to 5 letters'),
@@ -60,6 +61,8 @@ export const factorySettingsInput = z.object({
   toleranceBasisPoints: z.int().min(0).max(2_000),
   /** Collectors further than this from a new supplier are not suggested. */
   suggestWithinMetres: z.int().min(100).max(50_000),
+  /** Suppliers are told when the collector is this close. */
+  nearMetres: z.int().min(100).max(10_000).default(DEFAULT_NEAR_METRES),
 });
 
 const person = { name, nic, mobile };
@@ -97,7 +100,34 @@ export const readingInput = z.object({
   supplierId: id.optional(),
   grossGrams: grossWeight,
   sackCount,
+  /** Empty sacks the collector handed over at this stop. */
+  sacksGiven: sackCount.optional(),
 });
+
+export const pickupInput = z.object({
+  sacksRequested: sackCount,
+  /** Only for this day. Left out to use the registered place. */
+  location: geoPoint.optional(),
+});
+export const assignPickupInput = z.object({ collectorId: id });
+export const startTripInput = z.object({
+  /** One line for every supplier who asked for sacks. */
+  load: z
+    .array(z.object({ pickupId: id, loaded: z.boolean(), reason: reason.optional() }))
+    .max(500)
+    .refine((lines) => lines.every((line) => line.loaded || line.reason), 'Say why it was not loaded'),
+});
+export const MISSED_REASONS = ['NOBODY_THERE', 'NO_LEAVES', 'ROAD_CLOSED', 'NO_ROOM'] as const;
+export const missedInput = z.object({ reason: z.enum(MISSED_REASONS) });
+export const PROBLEM_TYPES = ['BREAKDOWN', 'ROAD', 'DELAY', 'WEATHER', 'CANNOT_COME'] as const;
+export const problemInput = z.object({ type: z.enum(PROBLEM_TYPES), note: z.string().trim().max(300).default('') });
+export const positionsInput = z.object({
+  points: z
+    .array(geoPoint.extend({ recordedAt: z.iso.datetime() }))
+    .min(1)
+    .max(500),
+});
+export const pickupsQuery = z.object({ factoryId: id.optional() });
 export const weighInput = z.object({
   supplierId: id,
   /** Today or yesterday, for leaf that arrives late and is weighed after midnight. */
@@ -162,6 +192,13 @@ export const summaryQuery = z.object({
   to: day.optional(),
 });
 
+export type PickupInput = z.infer<typeof pickupInput>;
+export type StartTripInput = z.infer<typeof startTripInput>;
+export type MissedReason = (typeof MISSED_REASONS)[number];
+export type ProblemType = (typeof PROBLEM_TYPES)[number];
+export type ProblemInput = z.infer<typeof problemInput>;
+export type PositionsInput = z.infer<typeof positionsInput>;
+export type PickupsQuery = z.infer<typeof pickupsQuery>;
 export type LoginInput = z.infer<typeof loginInput>;
 export type ChangePasswordInput = z.infer<typeof changePasswordInput>;
 export type FactoryInput = z.infer<typeof factoryInput>;
@@ -290,4 +327,84 @@ export interface FactorySummary {
   pricePending: number;
   netGrams: Grams;
   amountCents: Cents;
+}
+
+export type PickupStatus = 'REQUESTED' | 'ON_THE_WAY' | 'COLLECTED' | 'MISSED' | 'CANCELLED';
+export interface PickupView {
+  id: string;
+  businessDate: string;
+  status: PickupStatus;
+  supplierId: string;
+  supplierName: string;
+  supplierMemberNo: string;
+  supplierMobile: string;
+  collectorId: string;
+  location: GeoPoint;
+  sacksRequested: number;
+  /** Null until the trip starts. */
+  sacksLoaded: number | null;
+  missedReason: MissedReason | null;
+}
+export interface Position extends GeoPoint {
+  recordedAt: string;
+}
+/** What a supplier sees about today. */
+export interface MyPickup {
+  pickup: PickupView | null;
+  collector: { name: string; mobile: string; vehicleNumber: string } | null;
+  /** Only while the collector is still on the way to this supplier. */
+  position: Position | null;
+}
+export interface TripView {
+  id: string;
+  collectorId: string;
+  collectorName: string;
+  collectorMobile: string;
+  vehicleNumber: string;
+  startedAt: string;
+  position: Position | null;
+  stops: PickupView[];
+}
+export interface MyTrip {
+  /** Null before the trip starts. */
+  trip: TripView | null;
+  /** Requests waiting for the next trip. */
+  waiting: PickupView[];
+}
+export interface ProblemView {
+  id: string;
+  collectorName: string;
+  type: ProblemType;
+  note: string;
+  at: string;
+}
+export interface TodayOnTheRoad {
+  trips: TripView[];
+  waiting: PickupView[];
+  problems: ProblemView[];
+}
+
+export const NOTICE_TYPES = [
+  'TRIP_STARTED',
+  'COLLECTOR_NEAR',
+  'PICKUP_MISSED',
+  'NEW_STOP',
+  'TRIP_FINISHED',
+  'PROBLEM_BREAKDOWN',
+  'PROBLEM_ROAD',
+  'PROBLEM_DELAY',
+  'PROBLEM_WEATHER',
+  'PROBLEM_CANNOT_COME',
+  'WEIGHTS_DIFFER',
+  'LEAF_CONFIRMED',
+] as const;
+export type NoticeType = (typeof NOTICE_TYPES)[number];
+/** The app writes the sentence, in the reader's own language. */
+export interface NoticeView {
+  id: string;
+  type: NoticeType;
+  name: string;
+  weight: string;
+  at: string;
+  read: boolean;
 }

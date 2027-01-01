@@ -15,6 +15,6 @@ Connects tea suppliers, tea collectors and factories: registration, leaf weights
 
 ## Status
 
-Working: sign-in and roles, factories, staff, supplier and collector registration, collector suggestions, three-way weight check, approved prices, supplier balances and corrections.
+Working: sign-in and roles, factories, staff, supplier and collector registration, collector suggestions, three-way weight check, approved prices, supplier balances, corrections, pickup requests, collector trips with a load checklist, live position, problem reports and in-app messages.
 
-Not built yet: the mobile app, pickup requests and trips, live location, notifications, advances, shop, PDF and Excel reports, and income and expenses.
+Not built yet: the mobile app, alerts on a locked phone, advances, shop, PDF and Excel reports, and income and expenses.

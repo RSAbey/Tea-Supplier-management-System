@@ -4,6 +4,7 @@ import { Collectors } from './collectors.tsx';
 import { Dashboard } from './dashboard.tsx';
 import { Factories } from './factories.tsx';
 import { Prices } from './prices.tsx';
+import { Road } from './road.tsx';
 import { Staff } from './staff.tsx';
 import { Suppliers } from './suppliers.tsx';
 import { Today } from './today.tsx';
@@ -16,6 +17,7 @@ export default function DashboardRoutes({ me }: { me: UserView }) {
       <Route element={<Dashboard me={me} />}>
         <Route index element={<Today />} />
         <Route path="weighing" element={<Weighing />} />
+        <Route path="road" element={<Road />} />
         <Route path="suppliers" element={<Suppliers />} />
         <Route path="collectors" element={<Collectors />} />
         <Route path="prices" element={<Prices />} />
