@@ -2,6 +2,11 @@
 
 You need Node.js 22 or later, and Docker for the local database.
 
+The database must be a replica set, because the API writes money inside transactions. The
+compose file runs a one-member set for you. A plain MongoDB installed straight onto the
+machine is not a replica set and will not work without extra configuration; without Docker,
+use MongoDB Atlas instead, which is a replica set already. See [Using MongoDB Atlas](#using-mongodb-atlas).
+
 ```bash
 npm install
 cp .env.example .env            # Windows: copy .env.example .env
@@ -22,7 +27,16 @@ npm test         # needs the local database; uses its own temporary databases
 npm run e2e      # needs the API, the website and fresh sample data
 ```
 
+The browser tests need Chromium, which npm does not install. Download it once, per machine:
+
+```bash
+npx playwright install chromium
+```
+
 ## Using MongoDB Atlas
+
+Use this for hosting, and for local work on a machine without Docker: it replaces the
+`docker compose up` step above, and everything else stays the same.
 
 1. Put the connection string in `.env` as `MONGODB_URI`. Never commit it, and never paste it into a chat.
 2. Set `MONGODB_DB` to a name that no other project on the cluster uses.

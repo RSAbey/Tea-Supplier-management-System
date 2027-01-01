@@ -173,7 +173,7 @@ const page = {
 export const factoryQuery = z.object({ factoryId: id.optional() });
 export const peopleQuery = z.object({
   factoryId: id.optional(),
-  /** Matches the start of a name or any part of a member number. */
+  /** Matches the start of any word of a name, the start of a member number, or its number alone. */
   q: z.string().trim().max(60).optional(),
   ...page,
 });

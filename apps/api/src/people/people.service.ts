@@ -29,6 +29,24 @@ const nameKey = (name: string) => name.toLowerCase();
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const MEMBER_LETTER = { SUPPLIER: 'S', COLLECTOR: 'C', FACTORY_STAFF: 'E' } as const;
 
+/**
+ * What a typed search matches, so that suggestions can start from the first letter.
+ *
+ * A member number must match from its start, never anywhere inside it: every number in a
+ * factory shares the same letters, so "s" would otherwise return everybody and the
+ * suggestions would say nothing. Bare digits are matched against the counted part alone,
+ * because staff read "4" off a book, not "MK-S0004".
+ */
+function matches(q: string) {
+  const text = escapeRegex(q);
+  return [
+    // The start of any word of the name, so a surname is enough.
+    { nameKey: { $regex: `(^|\\s)${text.toLowerCase()}` } },
+    { memberNo: { $regex: `^${text.toUpperCase()}` } },
+    ...(/^\d+$/.test(q) ? [{ memberNo: { $regex: `^[^0-9]*0*${text}$` } }] : []),
+  ];
+}
+
 @Injectable()
 export class PeopleService {
   constructor(
@@ -215,14 +233,11 @@ export class PeopleService {
     load: (users: User[]) => Promise<T[]>,
   ): Promise<Page<T>> {
     const scope = factoryScope(actor, factoryId);
-    const text = q && escapeRegex(q);
     const users = await this.users
       .find({
         role,
         ...(scope && { factoryIds: { $in: scope } }),
-        ...(text && {
-          $or: [{ nameKey: { $regex: `(^|\\s)${text.toLowerCase()}` } }, { memberNo: { $regex: text.toUpperCase() } }],
-        }),
+        ...(q ? { $or: matches(q) } : {}),
         ...before(cursor),
       })
       .sort({ _id: -1 })

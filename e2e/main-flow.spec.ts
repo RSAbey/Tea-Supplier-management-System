@@ -17,8 +17,11 @@ test('leaf goes from the supplier to the factory, and the supplier sees the mone
   await expect(staff.getByRole('cell', { name: /Piyasena/ })).toBeVisible();
   await shot(staff, 'staff-today');
   await staff.getByRole('link', { name: 'Weighing' }).click();
+  // Suggestions come from the first letter, then narrow as more is typed.
+  await staff.getByLabel('Find a supplier').fill('p');
+  await expect(staff.getByRole('option', { name: /Piyasena/ })).toBeVisible();
   await staff.getByLabel('Find a supplier').fill('piya');
-  await expect(staff.getByRole('button', { name: /Piyasena/ })).toBeVisible();
+  await expect(staff.getByRole('option', { name: /Piyasena/ })).toBeVisible();
   await staff.getByLabel('Find a supplier').press('Enter');
   await staff.getByLabel('Full weight').fill('23.6');
   await staff.getByLabel('Water', { exact: true }).fill('0');

@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { colomboDay, colomboDaysAgo, formatKg } from '@tea/shared';
-import type { DeliveryView, Page, SupplierView } from '@tea/shared';
+import type { DeliveryView, Page } from '@tea/shared';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
 import { useDashboard } from '../lib/factory.ts';
 import { Breakdown } from '../ui/breakdown.tsx';
-import { Button, Card, Done, Empty, ErrorNote, Field, inputClass, Loading, Mismatch, PageTitle, StatusChip } from '../ui/ui.tsx';
+import { SupplierSearch } from '../ui/supplier-search.tsx';
+import { Button, Card, Done, Empty, ErrorNote, inputClass, Loading, Mismatch, PageTitle, StatusChip } from '../ui/ui.tsx';
 import { emptyWeight, parseWeight, WeightFields } from '../ui/weight-fields.tsx';
 
 export interface Chosen {
@@ -19,23 +20,16 @@ export interface Chosen {
 export function Weighing() {
   const { factory } = useDashboard();
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
   const waiting = useQuery({
     queryKey: ['deliveries', 'waiting', factory.id],
     queryFn: () => api.get<Page<DeliveryView>>('/deliveries', { factoryId: factory.id, status: 'OPEN', from: colomboDaysAgo(1), limit: 100 }),
     refetchInterval: 10_000,
     select: (page) => page.items,
   });
-  const found = useQuery({
-    queryKey: ['suppliers', factory.id, search],
-    queryFn: () => api.get<Page<SupplierView>>('/suppliers', { factoryId: factory.id, q: search, limit: 8 }),
-    enabled: search.trim().length >= 2,
-  });
 
   // Kept with the browser's history entry, so it survives a reload but stays out of the address.
   const chosen = useLocation().state as Chosen | null;
   const choose = (next: Chosen | null) => {
-    setSearch('');
     void navigate('/weighing', { state: next, replace: true });
   };
 
@@ -44,34 +38,19 @@ export function Weighing() {
       <PageTitle title="Weighing" />
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
         <div className="flex flex-col gap-4">
-          <form
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const first = found.data?.items[0];
-              if (first) choose({ id: first.id, name: first.name, memberNo: first.memberNo!, day: colomboDay() });
-            }}
-          >
-            <Field label="Find a supplier" hint="Type a name or member number, then press Enter" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </form>
-          <ErrorNote error={waiting.error ?? found.error} />
-          {search.trim().length >= 2 ? (
-            <List
-              empty="No supplier found."
-              items={found.data?.items.map((s) => ({ id: s.id, name: s.name, memberNo: s.memberNo!, day: colomboDay() }))}
-              onChoose={choose}
-            />
-          ) : (
-            <>
-              <h2 className="font-bold">Waiting ({waiting.data?.length ?? 0}{waiting.data?.length === 100 && '+'})</h2>
-              <List
-                empty="Nothing is waiting."
-                current={chosen}
-                items={waiting.data?.map((d) => ({ id: d.supplierId, name: d.supplierName, memberNo: d.supplierMemberNo, day: d.businessDate, delivery: d }))}
-                onChoose={choose}
-              />
-            </>
-          )}
+          <SupplierSearch
+            factoryId={factory.id}
+            label="Find a supplier"
+            onChoose={(supplier) => choose({ ...supplier, day: colomboDay() })}
+          />
+          <ErrorNote error={waiting.error} />
+          <h2 className="font-bold">Waiting ({waiting.data?.length ?? 0}{waiting.data?.length === 100 && '+'})</h2>
+          <List
+            empty="Nothing is waiting."
+            current={chosen}
+            items={waiting.data?.map((d) => ({ id: d.supplierId, name: d.supplierName, memberNo: d.supplierMemberNo, day: d.businessDate, delivery: d }))}
+            onChoose={choose}
+          />
         </div>
         {chosen ? (
           <Station key={`${chosen.id}${chosen.day}`} chosen={chosen} onNext={() => choose(null)} />
